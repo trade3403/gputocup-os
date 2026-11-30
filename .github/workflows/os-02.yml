@@ -1,0 +1,77 @@
+name: OS-02 Kernel boot
+on:
+  push:
+    paths:
+      - '.github/workflows/os-02.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/os-02.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  statuses: write
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev qemu-system-x86 busybox-static cpio
+      - name: Build kernel
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 --branch v6.12 https://github.com/torvalds/linux.git linux
+          git -C linux rev-parse HEAD | tee kernel-commit.txt
+          make -C linux ARCH=x86_64 defconfig
+          linux/scripts/config --file linux/.config -e BLK_DEV_INITRD -e SERIAL_8250 -e SERIAL_8250_CONSOLE -e DEVTMPFS -e PROC_FS -e SYSFS
+          make -C linux ARCH=x86_64 olddefconfig
+          make -C linux ARCH=x86_64 -j"$(nproc)" bzImage 2>&1 | tee build.log
+          cp linux/.config kernel.config
+          sha256sum linux/arch/x86/boot/bzImage | tee image.sha256
+      - name: Minimal userspace
+        run: |
+          set -euxo pipefail
+          mkdir -p rootfs/{bin,dev,proc,sys}
+          cp /bin/busybox rootfs/bin/
+          cat > rootfs/init <<'EOF'
+          #!/bin/busybox sh
+          set -e
+          /bin/busybox mount -t proc proc /proc
+          /bin/busybox mount -t sysfs sysfs /sys
+          /bin/busybox uname -a
+          test "$$" = 1
+          echo OS02_USERSPACE_OK
+          /bin/busybox poweroff -f
+          EOF
+          chmod +x rootfs/init
+          sudo mknod rootfs/dev/console c 5 1
+          sudo mknod rootfs/dev/null c 1 3
+          (cd rootfs && find . -print0 | cpio --null -o -H newc) | gzip > initramfs.cpio.gz
+      - name: QEMU boot
+        run: |
+          set -euxo pipefail
+          timeout 180 qemu-system-x86_64 -m 512 -smp 2 -kernel linux/arch/x86/boot/bzImage -initrd initramfs.cpio.gz -append 'console=ttyS0 rdinit=/init panic=1' -nographic -no-reboot 2>&1 | tee boot.log
+          grep -q OS02_USERSPACE_OK boot.log
+          ! grep -q 'Kernel panic' boot.log
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: os-02-evidence
+          path: |
+            kernel-commit.txt
+            kernel.config
+            image.sha256
+            build.log
+            boot.log
+            linux/arch/x86/boot/bzImage
+            initramfs.cpio.gz
+      - name: Publish commit status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          state=failure
+          if [ "$JOB_STATUS" = success ]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="OS-02/boot" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
