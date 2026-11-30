@@ -1,5 +1,5 @@
 # GPUtoCPU OS — 研发与学习路线
-当前阶段：OS-07 云端实验待验收。OS-01–06 云端通过，真机待验收。
+当前阶段：OS-08 引擎冒烟测试待验收。OS-07 计算实验 CI 通过；完整集成与真机仍待验证。
 ## 需求与目标
 基于官方 Linux LTS 构建 x86-64 专用 AI 计算节点系统，兼容 Intel/AMD、4/8/12/16 GB 内存，复用 gputocup 原生 C++ FP32 引擎，支持 Linux/Windows 混合集群。运行无需 Python、Docker、WSL。自动硬件检测、节点发现、认证、调度及故障恢复；支持 U 盘启动，默认不写宿主磁盘。保留安全更新、驱动兼容及回滚。
 研究官方实现，自主改进调度、内存、网络算法，不降低模型精度。镜像 100–300 MB、空闲内存 100–200 MB 为探索目标，非实测承诺。
@@ -36,7 +36,7 @@ main 保存稳定构建与文档；官方源码固定引用或独立镜像；pat
 - [x] OS-04 内存
 - [x] OS-05 网络
 - [x] OS-06 x86
-- [ ] OS-07 自主算法
+- [x] OS-07 自主算法（计算实验 CI）
 - [ ] OS-08 引擎集成
 - [ ] OS-09 镜像
 - [ ] OS-10 真机验收
@@ -48,3 +48,5 @@ OS-06 CI: 46534928882，FP32 通过。OS-07 首批实现按形状与线程校准
 - Support Intel and AMD; scalar/SSE/AVX/AVX2/AVX-512 paths where supported. Never infer ISA solely from model generation.
 - Select affinity, worker count, cache blocking and memory policy using measured workloads; retain safe native fallback. Preserve FP32 model precision and validate numerical correctness.
 - Compare native and experimental policies with repeated throughput, latency, fairness and stability tests. QEMU is functional evidence only; physical hardware performance is a separate gate.
+
+OS-07 CI 46537344602: 12/12 FP32 tests. OS-08 first submission: oneDNN-only FP32 two-layer inference smoke test with deterministic synthetic weights, scalar logits reference and invalid-file checks. Not a trained model or production engine; upstream engine integration, node protocol, authentication and recovery remain open. Upstream reference commit c0def95ea0011a7d6434eb6d9ae8621b5f8eac30 (read only).
