@@ -1,5 +1,5 @@
 # GPUtoCPU OS — 研发与学习路线
-当前阶段：OS-01 待开始。本文为研发需求与验收规范，不代表已实现。
+当前阶段：OS-07 云端实验待验收。OS-01–06 云端通过，真机待验收。
 ## 需求与目标
 基于官方 Linux LTS 构建 x86-64 专用 AI 计算节点系统，兼容 Intel/AMD、4/8/12/16 GB 内存，复用 gputocup 原生 C++ FP32 引擎，支持 Linux/Windows 混合集群。运行无需 Python、Docker、WSL。自动硬件检测、节点发现、认证、调度及故障恢复；支持 U 盘启动，默认不写宿主磁盘。保留安全更新、驱动兼容及回滚。
 研究官方实现，自主改进调度、内存、网络算法，不降低模型精度。镜像 100–300 MB、空闲内存 100–200 MB 为探索目标，非实测承诺。
@@ -30,18 +30,18 @@
 ## 仓库与交接
 main 保存稳定构建与文档；官方源码固定引用或独立镜像；patches/ 保存可审查改动；configs/、scripts/、tests/、docs/learning/、docs/results/、.github/workflows/ 按阶段建立。实验分支 dev/scheduler、dev/memory、dev/network、dev/x86、dev/system 按需创建。每阶段更新首页及报告，注明当前任务、提交、CI、阻塞和下一步。独立于原 gputocup 研发。
 ## 进度
-- [ ] OS-01 源码与基础设施
-- [ ] OS-02 原版基线
-- [ ] OS-03 调度
-- [ ] OS-04 内存
-- [ ] OS-05 网络
-- [ ] OS-06 x86
+- [x] OS-01 源码与基础设施
+- [x] OS-02 原版基线
+- [x] OS-03 调度
+- [x] OS-04 内存
+- [x] OS-05 网络
+- [x] OS-06 x86
 - [ ] OS-07 自主算法
 - [ ] OS-08 引擎集成
 - [ ] OS-09 镜像
 - [ ] OS-10 真机验收
 
-当前仅提交规划；下一步 OS-01，确定 LTS 版本并建立实际 CI。
+OS-06 CI: 46534928882，FP32 通过。OS-07 首批实现按形状与线程校准、执行获胜后端、模拟内存预算；尚未验证真实内存压力、通信及调度集成。
 ## CPU-specific adaptive optimization requirements
 - Memory tiers: 4, 8, 12 and 16 GiB.
 - OS-03–OS-07: detect actual CPU vendor, family/model, topology, cache, NUMA, SMT and supported ISA; validate OS-enabled vector state before dispatch.
