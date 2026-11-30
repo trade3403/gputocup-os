@@ -48,3 +48,26 @@ jobs:
             configure.log
             prepare.log
             kernel.config
+  report:
+    name: Publish CI status
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    needs: [foundation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Publish commit status with run URL
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_RESULT: ${{ needs.foundation.result }}
+        run: |
+          set -euo pipefail
+          case "$TEST_RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="OS-01/foundation" -f description="Test result: $TEST_RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
