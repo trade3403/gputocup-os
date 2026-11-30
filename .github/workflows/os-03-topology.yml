@@ -21,6 +21,11 @@ jobs:
           /tmp/policy-hwloc
           g++ -O3 -std=c++17 -Wall -Wextra -Werror -DUSE_HWLOC experiments/os03/compare.cpp -lhwloc -pthread -o /tmp/compare
           /tmp/compare
+          lscpu
+          free -h
+          g++ -O3 -std=c++17 -Wall -Wextra -Werror -DUSE_HWLOC experiments/os03/compare_workloads.cpp -lhwloc -pthread -o /tmp/compare-workloads
+          /tmp/compare-workloads matrix
+          /tmp/compare-workloads stream
   report:
     if: ${{ always() && github.event_name != 'pull_request' }}
     needs: test
