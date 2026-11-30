@@ -11,11 +11,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libdnnl-dev
+      - run: sudo apt-get update && sudo apt-get install -y libdnnl-dev python3-sklearn
       - run: |
           set -euo pipefail
           g++ -O3 -std=c++17 -fopenmp experiments/os08/infer.cpp -ldnnl -o /tmp/infer
           g++ -O2 -std=c++17 experiments/os08/fixture.cpp -o /tmp/fixture
+          cp experiments/os08/train_digits.py experiments/os08/check_digits.py /tmp/
           cd /tmp
           ./fixture
           sha256sum weights.bin input.bin
@@ -25,6 +26,9 @@ jobs:
           if ./infer truncated.bin input.bin; then exit 1; fi
           if ./infer missing.bin input.bin; then exit 1; fi
           ldd ./infer
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 /usr/bin/python3 train_digits.py
+          sha256sum trained.bin
+          /usr/bin/python3 check_digits.py
   report:
     if: always()
     needs: test
