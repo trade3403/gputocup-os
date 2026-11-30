@@ -35,6 +35,14 @@ jobs:
             LD_PRELOAD="$jem" /tmp/reuse "$mode"
             LD_PRELOAD="$mim" /tmp/reuse "$mode"
           done
+          g++ -O3 -std=c++17 -Wall -Wextra -Werror experiments/os04/budget.cpp -o /tmp/budget
+          for gib in 4 8 12 16; do
+            for mode in direct reuse; do
+              for trial in 1 2 3; do
+                (ulimit -v "$((gib*1024*1024))"; LD_PRELOAD="$mim" /tmp/budget "$gib" "$mode")
+              done
+            done
+          done
   report:
     needs: test
     if: ${{ always() && github.event_name != 'pull_request' }}
