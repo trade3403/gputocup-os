@@ -1,0 +1,50 @@
+name: OS-01 Kernel foundation
+on:
+  push:
+    paths:
+      - '.github/workflows/os-01.yml'
+      - 'docs/learning/OS-01.md'
+  pull_request:
+    paths:
+      - '.github/workflows/os-01.yml'
+      - 'docs/learning/OS-01.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev
+      - name: Fetch and verify source
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 --branch v6.12 https://github.com/torvalds/linux.git linux
+          cd linux
+          test "$(git describe --tags --exact-match)" = v6.12
+          git rev-parse HEAD | tee ../kernel-commit.txt
+          test -f COPYING
+          grep -q 'GPL-2.0' COPYING
+          for file in init/main.c arch/x86/entry/entry_64.S arch/x86/entry/common.c kernel/sched/core.c mm/page_alloc.c Makefile Kconfig; do test -f "$file"; done
+      - name: Configure and prepare
+        run: |
+          set -euxo pipefail
+          gcc --version | tee toolchain.txt
+          make --version | tee -a toolchain.txt
+          make -C linux ARCH=x86_64 defconfig 2>&1 | tee configure.log
+          make -C linux ARCH=x86_64 -j2 prepare 2>&1 | tee prepare.log
+          grep -q '^CONFIG_X86_64=y' linux/.config
+          cp linux/.config kernel.config
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: os-01-evidence
+          path: |
+            kernel-commit.txt
+            toolchain.txt
+            configure.log
+            prepare.log
+            kernel.config
