@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install mature BLAS libraries
-        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev libblis-dev
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev libblis-dev libdnnl-dev
       - name: CPU and FP32 benchmarks
         run: |
           set -euo pipefail
@@ -22,6 +22,22 @@ jobs:
             echo "library=$lib"
             g++ -O3 -march=native -std=c++17 experiments/os06/compute.cpp -l"$lib" -ldl -o /tmp/compute
             timeout 180 /tmp/compute
+          done
+      - name: FP32 library thread scaling
+        run: |
+          set -euo pipefail
+          grep -m1 '^flags' /proc/cpuinfo
+          nproc
+          g++ -O3 -std=c++17 experiments/os06/onednn.cpp -ldnnl -o /tmp/onednn
+          for lib in openblas blis; do
+            g++ -O3 -march=native -std=c++17 experiments/os06/compute.cpp -l"$lib" -ldl -o "/tmp/$lib"
+          done
+          for threads in 1 2 4; do
+            export OPENBLAS_NUM_THREADS=$threads BLIS_NUM_THREADS=$threads OMP_NUM_THREADS=$threads
+            for lib in openblas blis onednn; do
+              echo "library=$lib requested_threads=$threads"
+              timeout 180 "/tmp/$lib"
+            done
           done
   report:
     if: ${{ always() && github.event_name != 'pull_request' }}
