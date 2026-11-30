@@ -15,6 +15,10 @@ jobs:
       - run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=undefined,address -DTEST_POLICY experiments/os03/topology_policy.cpp -o /tmp/policy
           /tmp/policy
+          sudo apt-get update
+          sudo apt-get install -y libhwloc-dev
+          g++ -std=c++17 -Wall -Wextra -Werror -DTEST_POLICY -DUSE_HWLOC experiments/os03/topology_policy.cpp -lhwloc -o /tmp/policy-hwloc
+          /tmp/policy-hwloc
   report:
     if: ${{ always() && github.event_name != 'pull_request' }}
     needs: test
