@@ -1,0 +1,42 @@
+name: OS-04 allocator baseline
+on:
+  push:
+    paths:
+      - 'experiments/os04/**'
+      - '.github/workflows/os-04.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare allocators
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libjemalloc2 libmimalloc2.0
+          g++ -O3 -std=c++17 -Wall -Wextra -Werror -pthread experiments/os04/allocator.cpp -o /tmp/allocator
+          lscpu
+          free -h
+          echo glibc
+          /tmp/allocator
+          echo jemalloc
+          LD_PRELOAD="$(ldconfig -p | awk '/libjemalloc.so.2 / {print $NF; exit}')" /tmp/allocator
+          echo mimalloc
+          LD_PRELOAD="$(ldconfig -p | awk '/libmimalloc.so.2 / {print $NF; exit}')" /tmp/allocator
+  report:
+    needs: test
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          state=failure
+          if [ "$TEST_RESULT" = success ]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="OS-04/allocator" -f description="Test result: $TEST_RESULT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
