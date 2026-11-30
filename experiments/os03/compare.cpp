@@ -15,10 +15,10 @@ int main(){
   auto start=Clock::now(); std::vector<std::thread> ts; std::vector<float> out(n); std::vector<int> errors(n);
   for(unsigned i=0;i<n;i++) ts.emplace_back([&,i]{
    if(!ids.empty()){cpu_set_t m; CPU_ZERO(&m); if(ids[i]>=CPU_SETSIZE){errors[i]=1;return;} CPU_SET(ids[i],&m); if(sched_setaffinity(0,sizeof(m),&m)){errors[i]=1;return;}}
-   float s=0; for(int j=0;j<4000000;j++) s+=float(j%16)*0.125f; out[i]=s;
+   float s=0; for(int j=0;j<4000000;j+=4096){ float block=0; for(int k=j;k<std::min(j+4096,4000000);k++) block+=float(k%16)*0.125f; s+=block; } out[i]=s;
   });
   for(auto& t:ts)t.join();
-  for(unsigned i=0;i<n;i++) if(errors[i]||out[i]!=3750000.0f) std::exit(2);
+  for(unsigned i=0;i<n;i++) if(errors[i]||out[i]!=3750000.0f) { std::cerr << "worker="<<i<<" affinity_error="<<errors[i]<<" actual="<<out[i]<<" expected=3750000\\n"; std::exit(2); }
   return std::chrono::duration<double,std::milli>(Clock::now()-start).count();
  };
  std::vector<std::vector<int>> modes={{},fixed,physical};
