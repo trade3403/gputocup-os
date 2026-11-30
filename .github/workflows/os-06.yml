@@ -39,6 +39,33 @@ jobs:
               timeout 180 "/tmp/$lib"
             done
           done
+      - name: Runtime dispatch and backend calibration
+        run: |
+          set -euo pipefail
+          g++ -O3 -std=c++17 experiments/os06/dispatch.cpp -o /tmp/dispatch
+          /tmp/dispatch
+          for threads in 1 2 4; do
+            if [ "$threads" -gt "$(nproc)" ]; then continue; fi
+            export OPENBLAS_NUM_THREADS=$threads BLIS_NUM_THREADS=$threads OMP_NUM_THREADS=$threads
+            for lib in openblas blis onednn; do
+              timeout 180 "/tmp/$lib" > "/tmp/cal-$lib-$threads"
+            done
+          done
+          python3 - <<'PY'
+          import glob,re
+          best={}
+          for f in glob.glob('/tmp/cal-*'):
+              for line in open(f):
+                  if 'median_ms=' not in line or ('mode=' in line and 'mode=2 ' not in line): continue
+                  m=re.search(r'm=(\d+) n=(\d+) k=(\d+)',line)
+                  t=re.search(r'median_ms=([0-9.eE+-]+)',line)
+                  if m and t:
+                      key=m.groups()
+                      candidate=(float(t.group(1)),f)
+                      best[key]=min(best.get(key,candidate),candidate)
+          assert len(best)==3
+          for shape,result in sorted(best.items()): print('selected',shape,result)
+          PY
   report:
     if: ${{ always() && github.event_name != 'pull_request' }}
     needs: test
