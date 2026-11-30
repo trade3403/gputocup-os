@@ -16,6 +16,20 @@ jobs:
       - run: |
           g++ -O3 -std=c++17 -Wall -Wextra -Werror -pthread experiments/os05/tcp.cpp -o /tmp/tcp
           timeout 120 /tmp/tcp
+      - name: OpenMPI transport comparison
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libopenmpi-dev openmpi-bin libucx-dev
+          mpic++ -O3 -std=c++17 -DOMPI_SKIP_MPICXX experiments/os05/mpi.cpp -o /tmp/mpi
+          ompi_info --version
+          ompi_info --param pml all
+          echo OpenMPI_TCP
+          timeout 120 mpirun --oversubscribe --bind-to none -np 2 --mca pml ob1 --mca btl self,tcp --mca btl_tcp_if_include lo /tmp/mpi
+          echo OpenMPI_UCX_TCP
+          UCX_TLS=tcp,self UCX_NET_DEVICES=lo timeout 120 mpirun --oversubscribe --bind-to none -np 2 --mca pml ucx /tmp/mpi
+          echo OpenMPI_UCX_SHARED_MEMORY
+          UCX_TLS=sm,self timeout 120 mpirun --oversubscribe --bind-to none -np 2 --mca pml ucx /tmp/mpi
   report:
     needs: test
     if: ${{ always() && github.event_name != 'pull_request' }}
