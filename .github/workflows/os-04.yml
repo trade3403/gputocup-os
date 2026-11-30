@@ -26,6 +26,15 @@ jobs:
           LD_PRELOAD="$(ldconfig -p | awk '/libjemalloc.so.2 / {print $NF; exit}')" /tmp/allocator
           echo mimalloc
           LD_PRELOAD="$(ldconfig -p | awk '/libmimalloc.so.2 / {print $NF; exit}')" /tmp/allocator
+          g++ -O3 -std=c++17 -Wall -Wextra -Werror -pthread experiments/os04/reuse.cpp -ldl -o /tmp/reuse
+          jem="$(ldconfig -p | awk '/libjemalloc.so.2 / {print $NF; exit}')"
+          mim="$(ldconfig -p | awk '/libmimalloc.so.2 / {print $NF; exit}')"
+          test -n "$jem" && test -n "$mim"
+          for mode in direct reuse; do
+            /tmp/reuse "$mode"
+            LD_PRELOAD="$jem" /tmp/reuse "$mode"
+            LD_PRELOAD="$mim" /tmp/reuse "$mode"
+          done
   report:
     needs: test
     if: ${{ always() && github.event_name != 'pull_request' }}
