@@ -1,0 +1,8 @@
+#!/bin/sh
+case "$1" in
+start)
+ /usr/bin/os09-agent || { echo OS09_RELEASE_FAIL; poweroff -f; }
+ echo OS09_RELEASE_BOOT_PASS
+ poweroff -f
+ ;;
+esac
