@@ -28,7 +28,43 @@ jobs:
               echo "UEFI firmware: $firmware"
               args=(-drive "if=pflash,format=raw,readonly=on,file=$firmware")
             fi
-            timeout 180 qemu-system-x86_64 -machine q35 -accel tcg -cpu max -smp 2 -m 4096 -display none -serial stdio -no-reboot "${args[@]}" -cdrom gputocup-os.iso -boot d -drive file=sentinel.raw,format=raw,if=virtio,readonly=on | tee "$mode.log"
+            rc=0
+            timeout 180 qemu-system-x86_64 -machine q35 -accel tcg -cpu max -smp 2 -m 4096 -display none -serial stdio -no-reboot "${args[@]}" -cdrom gputocup-os.iso -boot d -drive file=sentinel.raw,format=raw,if=virtio,readonly=on | tee "$mode.log" || rc=$?
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
+              echo "QEMU failed in $mode mode: $rc"
+              exit "$rc"
+            fi
+            if [ "$rc" -eq 124 ]; then
+              grep -Eq '^OS09_RELEASE_BOOT_PASS[[:space:]]*
+            grep OS09_RELEASE_BOOT_PASS "$mode.log"
+            sha256sum -c sentinel.sha
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: os09-release
+          path: |
+            out/os09-release/*.iso
+            out/os09-release/*.log
+            out/os09-release/SHA256SUMS
+            out/os09-release/build/.config
+  report:
+    if: always()
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TEST_RESULT: ${{ needs.test.result }}
+    steps:
+      - run: |
+          case "$TEST_RESULT" in success) state=success;; failure) state=failure;; *) state=error;; esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="OS-09/release" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+ "$mode.log"
+              grep -Fq 'System halted instead' "$mode.log"
+              echo "Guest boot passed and halted; QEMU timeout accepted in $mode mode"
+            fi
             grep OS09_RELEASE_BOOT_PASS "$mode.log"
             sha256sum -c sentinel.sha
           done
