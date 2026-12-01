@@ -69,7 +69,7 @@ int main(int argc,char** argv){
  std::string arg=argv[i];size_t used=0;
  if(arg.empty()||arg.find_first_not_of("0123456789")!=std::string::npos)return 2;
  auto value=std::stoull(arg,&used);if(used!=arg.size()||!value)return 2;
- if(!live&&value!=4&&value!=8&&value!=16&&value!=32)return 2;
+ if(!live&&value!=4&&value!=8&&value!=12&&value!=16&&value!=32)return 2;
  uint64_t available=live?value:value*(1ULL<<30);
  NodeProfile p{};p.budget=available/4*3;p.fixed=(i==2?151936ULL*D*4:0)+(256ULL<<20);p.fixed_ms=0;
  for(size_t j=0;j<L;++j){p.layer_bytes.push_back(4ULL*(2*D*D+2*K*A*D+3*D*F+4*D+2*K*A)+2*K*A*64*4);p.layer_ms.push_back(1.0);}nodes.push_back(p);}

@@ -46,6 +46,7 @@ jobs:
           timeout 240 /usr/bin/time -v /tmp/mixed 0 "$a" "$b" || { cat /tmp/rank1.log; exit 1; }
           wait "$pid"
           cat /tmp/rank1.log
+          python experiments/check_replay.py /tmp/mixed
   report:
     if: always()
     needs: test
