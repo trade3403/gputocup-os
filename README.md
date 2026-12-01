@@ -1,5 +1,5 @@
 # GPUtoCPU OS — 研发与学习路线
-当前阶段：OS-08 引擎冒烟测试待验收。OS-07 计算实验 CI 通过；完整集成与真机仍待验证。
+当前阶段：OS-08 正式 Qwen FP32 引擎集成，单机通过，双节点启动修复待验收。OS-07 计算实验 CI 通过；完整集成与真机仍待验证。
 ## 需求与目标
 基于官方 Linux LTS 构建 x86-64 专用 AI 计算节点系统，兼容 Intel/AMD、4/8/12/16 GB 内存，复用 gputocup 原生 C++ FP32 引擎，支持 Linux/Windows 混合集群。运行无需 Python、Docker、WSL。自动硬件检测、节点发现、认证、调度及故障恢复；支持 U 盘启动，默认不写宿主磁盘。保留安全更新、驱动兼容及回滚。
 研究官方实现，自主改进调度、内存、网络算法，不降低模型精度。镜像 100–300 MB、空闲内存 100–200 MB 为探索目标，非实测承诺。
@@ -15,7 +15,7 @@
 |OS-06|研究 x86 与计算性能|CPUID、SSE/AVX2、缓存层级、一致性、内存带宽、NUMA；arch/x86/|指令集路径、无 AVX2 回退、正确性、性能；真实 Intel/AMD 复核|
 |OS-07|自主算法设计与对照实验|perf/ftrace、复杂度、并发、锁、内存屏障、回归分析|每个补丁独立 A/B；同硬件同配置同模型；精度、稳定性、性能门禁；无收益不合并|
 |OS-08|集成 C++ 引擎及节点服务|ELF、链接、进程生命周期、服务启动、资源隔离、集群协议|启动、硬件检测、模型推理、Linux/Windows 协议兼容、认证、故障恢复；与固定引擎版本比对|
-|OS-09|构建可启动系统镜像|Buildroot、rootfs、文件系统、GRUB/UEFI、驱动固件、签名、更新回滚|镜像构建、校验和、QEMU BIOS/UEFI 启动、无磁盘写入、更新回滚|
+|OS-09|构建可启动系统镜像、自动化真机测试平台及安全更新回滚|Buildroot、rootfs、GRUB/UEFI、驱动固件、签名、A/B 更新、可信 Runner、测试控制节点|QEMU BIOS/UEFI、宿主磁盘零写入、签名验证、自动部署与测试报告、失败回滚、跨重启恢复；物理验收留 OS-10|
 |OS-10|真实 PC 与混合集群验收|物理网络、异构调度、瓶颈分析、长时稳定性|4/8/12/16 GB 真机；单机、2 节点、4 节点及混合系统；断网/重启/长时压力；发布报告|
 ## CI 规则
 - PR 执行源码/配置检查、编译、对应模块自测、QEMU 冒烟。失败不得进入下一阶段；按阶段增加独立工作流。
@@ -38,7 +38,7 @@ main 保存稳定构建与文档；官方源码固定引用或独立镜像；pat
 - [x] OS-06 x86
 - [x] OS-07 自主算法（计算实验 CI）
 - [ ] OS-08 引擎集成
-- [ ] OS-09 镜像
+- [ ] OS-09 镜像、自动化真机测试平台、安全更新与回滚
 - [ ] OS-10 真机验收
 
 OS-06 CI: 46534928882，FP32 通过。OS-07 首批实现按形状与线程校准、执行获胜后端、模拟内存预算；尚未验证真实内存压力、通信及调度集成。
@@ -50,3 +50,6 @@ OS-06 CI: 46534928882，FP32 通过。OS-07 首批实现按形状与线程校准
 - Compare native and experimental policies with repeated throughput, latency, fairness and stability tests. QEMU is functional evidence only; physical hardware performance is a separate gate.
 
 OS-07 CI 46537344602: 12/12 FP32 tests. OS-08 first submission: oneDNN-only FP32 two-layer inference smoke test with deterministic synthetic weights, scalar logits reference and invalid-file checks. Not a trained model or production engine; upstream engine integration, node protocol, authentication and recovery remain open. Upstream reference commit c0def95ea0011a7d6434eb6d9ae8621b5f8eac30 (read only).
+
+## OS-09 修订验收范围
+详见 [OS-09 自动化测试与更新规范](docs/OS-09-lab.md)。不新增阶段；OS-10 保留真实硬件验收。生产矩阵计算底仓仅 oneDNN FP32。OS-08 Qwen CI 46543096784 单机三次中位 12.5891 tok/s，5/5 token，最大误差 3.69549e-05；双节点 connect 失败，修复 6666964 待验收。不得提前标记 OS-08 或 OS-09 完成。
