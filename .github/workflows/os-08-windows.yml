@@ -1,0 +1,57 @@
+name: OS-08 Windows native registration interoperability
+on:
+  push:
+    branches: [main]
+    paths: ['experiments/os08/upstream/engine/windows/windows_register.cpp', '.github/workflows/os-08-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: cmd
+        run: cl /EHsc /std:c++17 /O2 experiments\os08\upstream\engine\windows\windows_register.cpp /Fe:worker.exe /link ws2_32.lib bcrypt.lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-worker
+          path: worker.exe
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-worker
+      - run: sudo apt-get update && sudo apt-get install -y wine64 libssl-dev
+      - run: |
+          set -euo pipefail
+          g++ -O2 -std=c++17 experiments/os08/upstream/engine/windows/native_coordinator.cpp -lcrypto -o /tmp/coordinator
+          export GPUCPU_TEST_KEY=$(openssl rand -hex 32)
+          export WINEDEBUG=-all
+          wineboot -u
+          /tmp/coordinator >/tmp/registration.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/registration.log' EXIT
+          for i in $(seq 1 50); do grep -q READY /tmp/registration.log && break; sleep .2; done
+          timeout 60 wine ./worker.exe 127.0.0.1 | tee /tmp/worker.log
+          wait "$pid"
+          grep WINDOWS_NATIVE_REGISTER_PASS /tmp/worker.log
+          grep NATIVE_REGISTER_PASS /tmp/registration.log
+  report:
+    if: always()
+    needs: [build, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TEST_RESULT: ${{ needs.test.result }}
+    steps:
+      - run: |
+          case "$TEST_RESULT" in success) state=success;; failure) state=failure;; *) state=error;; esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="OS-08/windows-registration" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
