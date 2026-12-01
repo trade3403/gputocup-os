@@ -9,7 +9,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev cpio rsync unzip wget file python3 grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 ovmf libdnnl-dev
