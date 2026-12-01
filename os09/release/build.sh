@@ -12,13 +12,12 @@ cp "$root/os09/release/S99inventory" "$out/overlay/etc/init.d/"
 chmod +x "$out/overlay/etc/init.d/S99inventory"
 make -C "$br" O="$out/build" qemu_x86_64_defconfig
 cfg="$out/build/.config"
-sed -i '/^BR2_ROOTFS_OVERLAY=/d; /^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=/d; /^BR2_LINUX_KERNEL_CUSTOM_VERSION=/d; /^BR2_LINUX_KERNEL_LATEST_VERSION=/d' "$cfg"
+sed -i '/^BR2_ROOTFS_OVERLAY=/d' "$cfg"
 cat >> "$cfg" <<EOF
 BR2_ROOTFS_OVERLAY="$out/overlay"
-BR2_LINUX_KERNEL_CUSTOM_VERSION=y
-BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.12.21"
 EOF
 make -C "$br" O="$out/build" olddefconfig
+grep -E "^BR2_LINUX_KERNEL_.*VERSION|^BR2_KERNEL_HEADERS_" "$cfg"
 make -C "$br" O="$out/build" -j2
 g++ -O2 -static -std=c++17 "$root/os09/agent.cpp" -o "$out/overlay/usr/bin/os09-agent"
 g++ -O2 -std=c++17 "$root/experiments/os08/infer.cpp" -ldnnl -o "$out/overlay/usr/bin/os09-infer"
