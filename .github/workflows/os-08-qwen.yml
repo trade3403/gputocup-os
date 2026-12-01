@@ -27,9 +27,14 @@ jobs:
           g++ -O3 -std=c++17 -fopenmp engine/windows/qwen_mixed.cpp -ldnnl -o /tmp/mixed
           g++ -O2 -std=c++17 engine/windows/native_coordinator.cpp -lcrypto -o /tmp/coordinator
           export OMP_NUM_THREADS=2
-          for i in 1 2 3; do /usr/bin/time -v /tmp/qwen native; done
+          python experiments/check_registration.py /tmp/coordinator
+          for cap in 4 8 12 16; do
+            echo "ADDRESS_SPACE_LIMIT_GIB=$cap"
+            (ulimit -v $((cap*1024*1024)); /usr/bin/time -v /tmp/qwen native)
+          done
+          for i in 1 2 3 4 5; do /usr/bin/time -v /tmp/qwen native; done
           read -r a b <<< "$(/tmp/mixed plan 4 8)"
-          timeout 240 /tmp/mixed 1 "$a" "$b" > /tmp/rank1.log 2>&1 &
+          timeout 240 /usr/bin/time -v /tmp/mixed 1 "$a" "$b" > /tmp/rank1.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 300); do

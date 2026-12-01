@@ -22,7 +22,7 @@ bool verify(int fd,const Mac& expected){Mac m{};io(fd,m.data(),m.size(),false);r
 int main(){try{
  const char* k=std::getenv("GPUCPU_TEST_KEY");if(!k||std::strlen(k)!=64)return 2;std::string key(k);
  const char* host=std::getenv("GPUCPU_TEST_BIND");if(!host)host="127.0.0.1";
- Socket listener{socket(AF_INET,SOCK_STREAM,0)};sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(28833);
+ Socket listener{socket(AF_INET,SOCK_STREAM,0)};int reuse=1;if(listener.fd<0||setsockopt(listener.fd,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse)))return 2;sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(28833);
  if(listener.fd<0||inet_pton(AF_INET,host,&addr.sin_addr)!=1||addr.sin_addr.s_addr==htonl(INADDR_ANY)||bind(listener.fd,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))||listen(listener.fd,4))return 2;
  size_t count=1; if(const char* v=std::getenv("GPUCPU_EXPECT_NODES")){count=std::stoul(v);if(!count||count>24)return 2;}
  std::vector<RegisteredNode> nodes;

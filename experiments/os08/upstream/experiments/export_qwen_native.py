@@ -4,8 +4,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 p=pathlib.Path("results/qwen"); p.mkdir(parents=True,exist_ok=True)
 torch.set_num_threads(1)
 name="Qwen/Qwen2.5-0.5B-Instruct"
-from huggingface_hub import model_info
-revision=model_info(name).sha
+revision="7ae557604adf67be50417f59c2c2f167def9a775"
 print("model_revision=",revision)
 m=AutoModelForCausalLM.from_pretrained(name,revision=revision,torch_dtype=torch.float32,attn_implementation="eager").eval()
 c=m.config
