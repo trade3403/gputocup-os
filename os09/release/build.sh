@@ -20,7 +20,7 @@ make -C "$br" O="$out/build" olddefconfig
 grep -E "^BR2_LINUX_KERNEL_.*VERSION|^BR2_KERNEL_HEADERS_" "$cfg"
 make -C "$br" O="$out/build" -j2
 g++ -O2 -static -std=c++17 "$root/os09/agent.cpp" -o "$out/overlay/usr/bin/os09-agent"
-g++ -O2 -std=c++17 "$root/experiments/os08/infer.cpp" -ldnnl -o "$out/overlay/usr/bin/os09-infer"
+g++ -O2 -std=c++17 -fopenmp "$root/experiments/os08/infer.cpp" -ldnnl -o "$out/overlay/usr/bin/os09-infer"
 g++ -O2 -std=c++17 "$root/experiments/os08/fixture.cpp" -o "$out/fixture"
 # Include the exact host runtime dependency closure in a private directory.
 mkdir -p "$out/overlay/opt/os09/lib"
