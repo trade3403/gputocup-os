@@ -16,6 +16,13 @@ sed -i '/^BR2_ROOTFS_OVERLAY=/d' "$cfg"
 cat >> "$cfg" <<EOF
 BR2_ROOTFS_OVERLAY="$out/overlay"
 EOF
+fragment="$out/kernel-initramfs.config"
+cat > "$fragment" <<EOF
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y
+EOF
+sed -i '/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES=/d' "$cfg"
+printf 'BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="%s"\n' "$fragment" >> "$cfg"
 make -C "$br" O="$out/build" olddefconfig
 grep -E "^BR2_LINUX_KERNEL_.*VERSION|^BR2_KERNEL_HEADERS_" "$cfg"
 make -C "$br" O="$out/build" -j2
@@ -28,15 +35,21 @@ ldd "$out/overlay/usr/bin/os09-infer" | awk '/=> \/|^[[:space:]]*\// {for(i=1;i<
 mkdir -p "$out/overlay/opt/os09"
 (cd "$out/overlay/opt/os09"; "$out/fixture")
 make -C "$br" O="$out/build" -j2
+kernel_cfg="$out/build/build/linux-6.12.9/.config"
+grep -qx "CONFIG_BLK_DEV_INITRD=y" "$kernel_cfg"
+grep -qx "CONFIG_RD_GZIP=y" "$kernel_cfg"
 mkdir -p "$out/iso/boot/grub"
 cp "$out/build/images/bzImage" "$out/iso/boot/vmlinuz"
 # Buildroot ext2 rootfs is embedded as an initramfs using a cpio archive.
 mkdir -p "$out/rootfs"
 sudo mount -o loop,ro "$out/build/images/rootfs.ext2" "$out/rootfs"
 trap 'sudo umount "$out/rootfs"' EXIT
-sudo sh -c 'cd "$1"; find . -print0 | cpio --null -o --format=newc | gzip -n > "$2"' sh "$out/rootfs" "$out/iso/boot/initrd.gz"
+sudo bash -o pipefail -c 'cd "$1"; find . -print0 | cpio --null -o --format=newc | gzip -n > "$2"' sh "$out/rootfs" "$out/iso/boot/initrd.gz"
 sudo umount "$out/rootfs"
 trap - EXIT
+gzip -t "$out/iso/boot/initrd.gz"
+gzip -dc "$out/iso/boot/initrd.gz" | cpio -it > "$out/initrd-files.txt"
+grep -Ex "(\./)?sbin/init" "$out/initrd-files.txt"
 cat > "$out/iso/boot/grub/grub.cfg" <<'EOF'
 set timeout=0
 set default=0
