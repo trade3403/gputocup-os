@@ -1,4 +1,6 @@
 import hashlib
+import json
+import os
 import pathlib
 import ssl
 import subprocess
@@ -60,6 +62,17 @@ class TestTLS(unittest.TestCase):
                 result = submit("localhost",port,ctx,"test")
                 self.assertEqual(result["state"],"completed")
                 self.assertEqual(result,submit("localhost",port,ctx,"test"))
+                binary = os.environ.get("OS10_AGENT")
+                if binary:
+                    args = [binary,"https://localhost:"+str(port),path("ca.pem"),path("client.pem"),path("client.key"),"native"]
+                    first = json.loads(subprocess.check_output(args,text=True,timeout=35))
+                    self.assertEqual(first["state"],"completed")
+                    self.assertEqual(first["report"]["evidence"],"agent_self_report")
+                    self.assertGreater(first["report"]["memory_kib"],0)
+                    self.assertEqual(first["report"]["physical_acceptance"],"BLOCKED")
+                    self.assertEqual(first,json.loads(subprocess.check_output(args,text=True,timeout=35)))
+                    args[3:5]=[path("other.pem"),path("other.key")]
+                    self.assertNotEqual(subprocess.run(args,capture_output=True,timeout=35).returncode,0)
                 other = client_context(path("ca.pem"),path("other.pem"),path("other.key"))
                 with self.assertRaisesRegex(RuntimeError,"403"):
                     submit("localhost",port,other,"test")

@@ -9,10 +9,12 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest discover -s os10 -v
+      - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror os10/agent.cpp -lcurl -o /tmp/os10-agent
+      - run: OS10_AGENT=/tmp/os10-agent python3 -m unittest discover -s os10 -v
       - run: |
           set -euo pipefail
           mkdir -p out/os10

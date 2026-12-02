@@ -20,6 +20,21 @@ class Store:
         self.db.execute("UPDATE tasks SET state='interrupted' WHERE state='running'")
         self.db.commit()
 
+    def accept_report(self, owner, task):
+        if not isinstance(task, dict) or set(task) != {"id","kind","report"} or task["kind"] != "inventory":
+            raise ValueError("invalid report")
+        report = task["report"]
+        strings = {"architecture","kernel","cpu_model","cpu_flags"}
+        numbers = {"memory_kib","logical_cpus"}
+        if not isinstance(report, dict) or set(report) != strings | numbers:
+            raise ValueError("invalid inventory fields")
+        if any(not isinstance(report[k],str) or len(report[k])>4096 for k in strings):
+            raise ValueError("invalid text")
+        if any(type(report[k]) is not int or report[k]<=0 for k in numbers):
+            raise ValueError("invalid numbers")
+        report = dict(report, evidence="agent_self_report")
+        return self.run("agent:"+owner,{"id":task["id"],"kind":"inventory"},lambda:report)
+
     def run(self, owner, task, work=inventory):
         if not isinstance(task, dict) or set(task) != {"id", "kind"} or task["kind"] != "inventory":
             raise ValueError("unsupported task")
@@ -70,7 +85,7 @@ def make_server(address, context, store, allowed):
             if owner not in allowed:
                 self.send_error(403)
                 return
-            if self.path != "/v1/tasks":
+            if self.path not in ("/v1/tasks", "/v1/reports"):
                 self.send_error(404)
                 return
             try:
@@ -78,7 +93,7 @@ def make_server(address, context, store, allowed):
                 if not 0 < size <= MAX_BODY:
                     raise ValueError("invalid size")
                 task = json.loads(self.rfile.read(size))
-                response = store.run(owner,task)
+                response = store.accept_report(owner,task) if self.path == "/v1/reports" else store.run(owner,task)
             except (ValueError, OSError):
                 self.send_error(400)
                 return
