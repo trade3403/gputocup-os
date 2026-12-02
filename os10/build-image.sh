@@ -12,6 +12,9 @@ cp "$root/os10/S99inventory" "$out/overlay/etc/init.d/"
 chmod +x "$out/overlay/etc/init.d/S99inventory"
 make -C "$br" O="$out/build" qemu_x86_64_defconfig
 cfg="$out/build/.config"
+# Private TLS runtime exceeds the default 60 MiB ext2 staging filesystem.
+sed -i '/^BR2_TARGET_ROOTFS_EXT2_SIZE=/d' "$cfg"
+printf 'BR2_TARGET_ROOTFS_EXT2_SIZE="160M"\n' >> "$cfg"
 sed -i '/^BR2_ROOTFS_OVERLAY=/d' "$cfg"
 cat >> "$cfg" <<EOF
 BR2_ROOTFS_OVERLAY="$out/overlay"
@@ -28,7 +31,8 @@ EOF
 sed -i '/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES=/d' "$cfg"
 printf 'BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="%s"\n' "$fragment" >> "$cfg"
 make -C "$br" O="$out/build" olddefconfig
-grep -E "^BR2_LINUX_KERNEL_.*VERSION|^BR2_KERNEL_HEADERS_" "$cfg"
+grep -qx 'BR2_TARGET_ROOTFS_EXT2_SIZE="160M"' "$cfg"
+grep -E "^BR2_LINUX_KERNEL_.*VERSION|^BR2_KERNEL_HEADERS_|^BR2_TARGET_ROOTFS_EXT2_SIZE" "$cfg"
 make -C "$br" O="$out/build" -j2
 g++ -O2 -static -std=c++17 "$root/os09/agent.cpp" -o "$out/overlay/usr/bin/os09-agent"
 g++ -O2 -std=c++17 -fopenmp "$root/experiments/os08/infer.cpp" -ldnnl -o "$out/overlay/usr/bin/os09-infer"

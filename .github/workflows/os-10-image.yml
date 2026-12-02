@@ -14,12 +14,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev cpio rsync unzip wget file python3 grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 ovmf libdnnl-dev libcurl4-openssl-dev
       - run: bash os10/test-certs.sh "$RUNNER_TEMP/os10-certs"
-      - run: OS10_TEST_CERTS="$RUNNER_TEMP/os10-certs" bash os10/build-image.sh
+      - run: |
+          set -o pipefail
+          mkdir -p out/os10-image
+          OS10_TEST_CERTS="$RUNNER_TEMP/os10-certs" bash os10/build-image.sh 2>&1 | tee out/os10-image/build.log
       - run: OS10_TEST_CERTS="$RUNNER_TEMP/os10-certs" bash os10/test-image.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: os10-qemu-evidence
+          include-hidden-files: true
           path: |
             out/os10-image/*.log
             out/os10-image/guest-reports.json
