@@ -3,6 +3,26 @@ case "$1" in
 start)
  fail() { echo OS09_RELEASE_FAIL; poweroff -f; exit 1; }
  /usr/bin/os09-agent || fail
+ # Read-only hardware discovery; never mount discovered storage.
+ test -r /proc/cpuinfo && test -r /proc/meminfo || fail
+ test -d /sys/bus/pci/devices && test -d /sys/class/net && test -d /sys/block || fail
+ if test -d /sys/firmware/efi; then boot=uefi; else boot=bios; fi
+ echo "OS09_HARDWARE boot=$boot"
+ for dev in /sys/bus/pci/devices/*; do
+   test -r "$dev/vendor" || continue
+   driver=unbound
+   if test -L "$dev/driver"; then driver=$(basename "$(readlink "$dev/driver")"); fi
+   echo "OS09_PCI device=$(basename "$dev") vendor=$(cat "$dev/vendor") id=$(cat "$dev/device") class=$(cat "$dev/class") driver=$driver"
+ done
+ for dev in /sys/class/net/*; do
+   test -d "$dev" || continue
+   echo "OS09_NET interface=$(basename "$dev")"
+ done
+ for dev in /sys/block/*; do
+   test -r "$dev/size" || continue
+   echo "OS09_BLOCK device=$(basename "$dev") sectors=$(cat "$dev/size") readonly=$(cat "$dev/ro")"
+ done
+ echo OS09_HARDWARE_PASS
  loader=/opt/os09/lib/ld-linux-x86-64.so.2
  test -x "$loader" || fail
  "$loader" --library-path /opt/os09/lib /usr/bin/os09-infer /opt/os09/weights.bin /opt/os09/input.bin || fail
