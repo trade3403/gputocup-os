@@ -1,7 +1,12 @@
 #!/bin/sh
 case "$1" in
 start)
- /usr/bin/os09-agent || { echo OS09_RELEASE_FAIL; poweroff -f; }
+ fail() { echo OS09_RELEASE_FAIL; poweroff -f; exit 1; }
+ /usr/bin/os09-agent || fail
+ loader=/opt/os09/lib/ld-linux-x86-64.so.2
+ test -x "$loader" || fail
+ "$loader" --library-path /opt/os09/lib /usr/bin/os09-infer /opt/os09/weights.bin /opt/os09/input.bin || fail
+ echo OS09_RELEASE_FP32_PASS
  echo OS09_RELEASE_BOOT_PASS
  poweroff -f
  ;;
