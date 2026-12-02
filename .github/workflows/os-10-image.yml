@@ -1,0 +1,27 @@
+name: OS-10A QEMU native agent image
+on:
+  push:
+    branches: [main]
+    paths: ['os10/build-image.sh','os10/S99inventory','os10/test-certs.sh','os10/test-image.sh','os10/agent.cpp','os10/control.py','.github/workflows/os-10-image.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev cpio rsync unzip wget file python3 grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 ovmf libdnnl-dev libcurl4-openssl-dev
+      - run: bash os10/test-certs.sh "$RUNNER_TEMP/os10-certs"
+      - run: OS10_TEST_CERTS="$RUNNER_TEMP/os10-certs" bash os10/build-image.sh
+      - run: OS10_TEST_CERTS="$RUNNER_TEMP/os10-certs" bash os10/test-image.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: os10-qemu-evidence
+          path: |
+            out/os10-image/*.log
+            out/os10-image/guest-reports.json
+            out/os10-image/SHA256SUMS
+            out/os10-image/build/.config
