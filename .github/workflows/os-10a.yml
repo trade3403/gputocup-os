@@ -1,0 +1,28 @@
+name: OS-10A read-only host probe
+on:
+  push:
+    branches: [main]
+    paths: ['os10/**', '.github/workflows/os-10a.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s os10 -v
+      - run: |
+          set -euo pipefail
+          mkdir -p out/os10
+          printf 'fixture only' > "$RUNNER_TEMP/fixture.iso"
+          hash=$(sha256sum "$RUNNER_TEMP/fixture.iso" | cut -d' ' -f1)
+          python3 os10/probe.py --iso "$RUNNER_TEMP/fixture.iso" --sha256 "$hash" > out/os10/host.json
+          python3 -c 'import json; r=json.load(open("out/os10/host.json")); assert r["status"]=="inventory_pass" and r["physical_acceptance"]=="BLOCKED" and r["memory_kib"]>0'
+          if python3 os10/probe.py --iso "$RUNNER_TEMP/fixture.iso" --sha256 "$(printf '%064d' 0)" > out/os10/rejected.json; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: os10a-host-probe
+          path: out/os10/*.json
