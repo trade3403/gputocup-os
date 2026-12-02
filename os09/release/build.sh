@@ -20,6 +20,8 @@ fragment="$out/kernel-initramfs.config"
 cat > "$fragment" <<EOF
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_RD_GZIP=y
+CONFIG_EFI=y
+CONFIG_EFI_STUB=y
 EOF
 sed -i '/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES=/d' "$cfg"
 printf 'BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="%s"\n' "$fragment" >> "$cfg"
@@ -38,6 +40,8 @@ make -C "$br" O="$out/build" -j2
 kernel_cfg="$out/build/build/linux-6.12.9/.config"
 grep -qx "CONFIG_BLK_DEV_INITRD=y" "$kernel_cfg"
 grep -qx "CONFIG_RD_GZIP=y" "$kernel_cfg"
+grep -qx "CONFIG_EFI=y" "$kernel_cfg"
+grep -qx "CONFIG_EFI_STUB=y" "$kernel_cfg"
 mkdir -p "$out/iso/boot/grub"
 cp "$out/build/images/bzImage" "$out/iso/boot/vmlinuz"
 # Buildroot ext2 rootfs is embedded as an initramfs using a cpio archive.
